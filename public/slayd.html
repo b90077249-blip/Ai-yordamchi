@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slayd — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <a href="/xizmat.html" style="color:white; text-decoration:none; font-size:14px;">← Orqaga</a>
+    <div class="nav-links">
+      <a href="/tarix.html">Tarix</a>
+      <a href="/profil.html">Profil</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="service-header">
+      <span class="emoji-big">📊</span>
+      <h1>Slayd yaratish</h1>
+      <p class="subtitle">Rasmli, dizaynli PowerPoint taqdimoti — bir zumda tayyor</p>
+      <div class="narx-badge">💰 1 ta taqdimot — 1000 so'm</div>
+    </div>
+
+    <label>Mavzu</label>
+    <input id="mavzu" placeholder="Masalan: Global isish muammosi">
+
+    <label>Slaydlar soni</label>
+    <select id="slaydSoni">
+      <option value="5">5 ta slayd</option>
+      <option value="8" selected>8 ta slayd</option>
+      <option value="10">10 ta slayd</option>
+      <option value="15">15 ta slayd</option>
+    </select>
+
+    <label>Dizayn</label>
+    <select id="dizayn">
+      <option value="biznes">💼 Biznes</option>
+      <option value="minimal">⚪ Minimal</option>
+      <option value="ilmiy">🎓 Ilmiy</option>
+      <option value="kreativ">🎨 Kreativ</option>
+      <option value="tabiiy">🌿 Tabiiy</option>
+    </select>
+
+    <label>Til</label>
+    <select id="til">
+      <option value="uz">🇺🇿 O'zbek</option>
+      <option value="ru">🇷🇺 Rus</option>
+      <option value="en">🇬🇧 Ingliz</option>
+    </select>
+
+    <button class="primary" id="btn" onclick="generatsiyaQil()">Slayd yaratish</button>
+
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      Slaydlar tayyorlanmoqda, biroz kuting...
+    </div>
+
+    <div class="natija-box" id="natija" style="display:none;"></div>
+    <a class="btn download-btn" id="yuklabPptx" href="#" download style="display:none;">⬇️ PowerPoint faylini yuklab olish</a>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+async function generatsiyaQil() {
+  const mavzu = document.getElementById('mavzu').value.trim();
+  const slaydSoni = document.getElementById('slaydSoni').value;
+  const dizayn = document.getElementById('dizayn').value;
+  const til = document.getElementById('til').value;
+  const btn = document.getElementById('btn');
+  const loader = document.getElementById('loader');
+  const natijaBox = document.getElementById('natija');
+  const yuklabPptx = document.getElementById('yuklabPptx');
+
+  if (!mavzu) { alert('Mavzuni kiriting'); return; }
+
+  btn.disabled = true;
+  loader.style.display = 'block';
+  natijaBox.style.display = 'none';
+  yuklabPptx.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mavzu, turi: 'slayd matni', slaydSoni, dizayn, til })
+    });
+
+    if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+
+    const data = await res.json();
+    loader.style.display = 'none';
+    btn.disabled = false;
+
+    if (data.xato) {
+      natijaBox.style.display = 'block';
+      natijaBox.innerText = '❌ ' + data.xato;
+      return;
+    }
+
+    natijaBox.style.display = 'block';
+    natijaBox.innerText = data.natija;
+
+    if (data.fayl) {
+      yuklabPptx.href = data.fayl;
+      yuklabPptx.style.display = 'block';
+    }
+  } catch (err) {
+    loader.style.display = 'none';
+    btn.disabled = false;
+    natijaBox.style.display = 'block';
+    natijaBox.innerText = '❌ Xatolik yuz berdi';
+  }
+}
+</script>
+</body>
+</html>

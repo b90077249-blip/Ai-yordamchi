@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xizmatlar — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <span class="balans-chip" id="balansChip" style="background:rgba(255,255,255,0.15); padding:6px 12px; border-radius:16px;">...</span>
+    <div class="nav-links">
+      <a href="/index.html">Bosh sahifa</a>
+      <a href="/tarix.html">Tarix</a>
+      <a href="/profil.html">Profil</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>AI xizmatlari</h1>
+    <p class="subtitle">Kerakli xizmatni tanlang</p>
+
+    <div class="services-grid">
+      <a class="service-card referat" href="/referat.html">
+        <div class="service-icon-big">📄</div>
+        <div class="service-info">
+          <b>Referat</b>
+          <span>Kirish, asosiy qism va xulosa bilan to'liq referat</span>
+        </div>
+        <div class="service-arrow">→</div>
+      </a>
+
+      <a class="service-card mustaqil" href="/mustaqil-ish.html">
+        <div class="service-icon-big">📝</div>
+        <div class="service-info">
+          <b>Mustaqil ish</b>
+          <span>Har qanday mavzuda tuzilgan mustaqil ish matni</span>
+        </div>
+        <div class="service-arrow">→</div>
+      </a>
+
+      <a class="service-card slayd" href="/slayd.html">
+        <div class="service-icon-big">📊</div>
+        <div class="service-info">
+          <b>Slayd (PowerPoint)</b>
+          <span>Rasmli, dizaynli taqdimot — bir zumda tayyor</span>
+        </div>
+        <div class="service-arrow">→</div>
+      </a>
+    </div>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+async function balansniYangila() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  document.getElementById('balansChip').innerText = '💰 ' + data.balance.toLocaleString() + " so'm";
+}
+balansniYangila();
+</script>
+</body>
+</html>

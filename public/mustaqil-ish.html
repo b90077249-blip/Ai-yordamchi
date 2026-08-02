@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mustaqil ish — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="navbar">
+    <a href="/xizmat.html" style="color:white; text-decoration:none; font-size:14px;">← Orqaga</a>
+    <div class="nav-links">
+      <a href="/tarix.html">Tarix</a>
+      <a href="/profil.html">Profil</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="service-header">
+      <span class="emoji-big">📝</span>
+      <h1>Mustaqil ish yaratish</h1>
+      <p class="subtitle">Har qanday mavzuda tuzilgan, tayyor mustaqil ish matni</p>
+      <div class="narx-badge">💰 1 ta mustaqil ish — 1000 so'm</div>
+    </div>
+
+    <label>Mavzu</label>
+    <input id="mavzu" placeholder="Masalan: Ekologik muammolar">
+
+    <label>Til</label>
+    <select id="til">
+      <option value="uz">🇺🇿 O'zbek</option>
+      <option value="ru">🇷🇺 Rus</option>
+      <option value="en">🇬🇧 Ingliz</option>
+    </select>
+
+    <button class="primary" id="btn" onclick="generatsiyaQil()">Mustaqil ish yaratish</button>
+
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      Mustaqil ish yozilmoqda, biroz kuting...
+    </div>
+
+    <div class="natija-box" id="natija" style="display:none;"></div>
+    <a class="btn download-btn" id="yuklabDocx" href="#" download style="display:none;">⬇️ Word (.docx) faylini yuklab olish</a>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+async function generatsiyaQil() {
+  const mavzu = document.getElementById('mavzu').value.trim();
+  const til = document.getElementById('til').value;
+  const btn = document.getElementById('btn');
+  const loader = document.getElementById('loader');
+  const natijaBox = document.getElementById('natija');
+  const yuklabDocx = document.getElementById('yuklabDocx');
+
+  if (!mavzu) { alert('Mavzuni kiriting'); return; }
+
+  btn.disabled = true;
+  loader.style.display = 'block';
+  natijaBox.style.display = 'none';
+  yuklabDocx.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mavzu, turi: 'mustaqil ish', til })
+    });
+
+    if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+
+    const data = await res.json();
+    loader.style.display = 'none';
+    btn.disabled = false;
+
+    if (data.xato) {
+      natijaBox.style.display = 'block';
+      natijaBox.innerText = '❌ ' + data.xato;
+      return;
+    }
+
+    natijaBox.style.display = 'block';
+    natijaBox.innerText = data.natija;
+
+    if (data.fayl) {
+      yuklabDocx.href = data.fayl;
+      yuklabDocx.style.display = 'block';
+    }
+  } catch (err) {
+    loader.style.display = 'none';
+    btn.disabled = false;
+    natijaBox.style.display = 'block';
+    natijaBox.innerText = '❌ Xatolik yuz berdi';
+  }
+}
+</script>
+</body>
+</html>

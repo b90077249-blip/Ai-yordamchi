@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profil — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .balans-box { background: linear-gradient(135deg, #6366f1, #8b5cf6); border-radius: 14px; padding: 22px; text-align: center; color: white; margin-bottom: 16px; }
+  .balans-label { font-size: 13px; opacity: 0.9; }
+  .balans-son { font-size: 32px; font-weight: 700; margin-top: 4px; }
+  a.btn2, button.btn2 { display: block; width: 100%; margin-top: 12px; padding: 13px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
+  .telegram-btn { background: #229ED9; color: white; }
+  .orqaga-btn { background: var(--box-bg); color: var(--text-main); }
+  .chiqish-btn { background: #fee2e2; color: #dc2626; }
+  .xato { color: #dc2626; font-size: 13px; margin-top: 8px; display: none; }
+  .muvaffaqiyat { color: #16a34a; font-size: 13px; margin-top: 8px; display: none; }
+  .bosh-matn { color: var(--text-sub); font-size: 13px; text-align: center; padding: 16px 0; }
+  .ref-box { background: var(--box-bg); border: 1px dashed var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+  .ref-kod { font-size: 20px; font-weight: 700; color: #6366f1; letter-spacing: 1px; margin: 8px 0; }
+  .ref-link-box { display: flex; gap: 8px; margin-top: 10px; }
+  .ref-link-box input { flex: 1; font-size: 12px; }
+  .copy-btn { padding: 10px 14px; border: none; border-radius: 8px; background: #6366f1; color: white; font-weight: 600; font-size: 13px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>👤 Profil</b>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+
+  <div class="card">
+    <div class="balans-box">
+      <div class="balans-label">Joriy balans</div>
+      <div class="balans-son" id="balans">...</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="jamiIshlar">0</div>
+        <div class="stat-label">Yaratilgan ishlar</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="jamiSarflandi">0</div>
+        <div class="stat-label">Jami sarflangan (so'm)</div>
+      </div>
+    </div>
+
+    <div class="tabs2">
+      <div class="tab2 active" onclick="tabOch('umumiy')">Umumiy</div>
+      <div class="tab2" onclick="tabOch('taklif')">Taklif</div>
+      <div class="tab2" onclick="tabOch('tranzaksiya')">Tranzaksiya</div>
+      <div class="tab2" onclick="tabOch('sozlama')">Sozlama</div>
+      <div class="tab2" onclick="tabOch('parol')">Parol</div>
+    </div>
+
+    <div class="panel active" id="panel-umumiy">
+      <a class="btn2 telegram-btn" href="https://t.me/azatbayevvvvv" target="_blank">💳 Balans to'ldirish (Admin orqali)</a>
+      <a class="btn2 orqaga-btn" href="/xizmat.html">⬅️ Xizmatlarga qaytish</a>
+      <button class="btn2 chiqish-btn" onclick="chiqish()">Chiqish</button>
+    </div>
+
+    <div class="panel" id="panel-taklif">
+      <div class="ref-box">
+        <div style="font-size:13px; color:var(--text-sub);">Do'stingizni taklif qiling — ikkalangizga ham +1000 so'm bonus!</div>
+        <div class="ref-kod" id="refKod">...</div>
+        <div class="ref-link-box">
+          <input id="refLink" readonly>
+          <button class="copy-btn" onclick="linkNusxala()">Nusxalash</button>
+        </div>
+        <p class="muvaffaqiyat" id="nusxaOk">✅ Nusxalandi</p>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-tranzaksiya">
+      <div id="txList"></div>
+      <p class="bosh-matn" id="txBosh" style="display:none;">Hali tranzaksiya yo'q</p>
+    </div>
+
+    <div class="panel" id="panel-sozlama">
+      <label>Standart til</label>
+      <select id="standartTil">
+        <option value="uz">🇺🇿 O'zbek</option>
+        <option value="ru">🇷🇺 Rus</option>
+        <option value="en">🇬🇧 Ingliz</option>
+      </select>
+      <label>Standart slayd dizayni</label>
+      <select id="standartDizayn">
+        <option value="biznes">💼 Biznes</option>
+        <option value="minimal">⚪ Minimal</option>
+        <option value="ilmiy">🎓 Ilmiy</option>
+        <option value="kreativ">🎨 Kreativ</option>
+        <option value="tabiiy">🌿 Tabiiy</option>
+      </select>
+      <button class="primary small-btn" onclick="sozlamaSaqlash()">Saqlash</button>
+      <p class="muvaffaqiyat" id="sozlamaOk">✅ Sozlamalar saqlandi</p>
+    </div>
+
+    <div class="panel" id="panel-parol">
+      <label>Eski parol</label>
+      <input id="eskiParol" type="password">
+      <label>Yangi parol</label>
+      <input id="yangiParol" type="password">
+      <button class="primary small-btn" onclick="parolOzgartir()">Parolni o'zgartirish</button>
+      <p class="xato" id="parolXato"></p>
+      <p class="muvaffaqiyat" id="parolOk">✅ Parol muvaffaqiyatli o'zgartirildi</p>
+    </div>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+function tabOch(nomi) {
+  document.querySelectorAll('.tab2').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('panel-' + nomi).classList.add('active');
+  if (nomi === 'tranzaksiya') tranzaksiyalarniYuklash();
+}
+
+async function yuklash() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  document.getElementById('balans').innerText = data.balance.toLocaleString() + " so'm";
+  document.getElementById('jamiIshlar').innerText = data.statistika.jamiIshlar;
+  document.getElementById('jamiSarflandi').innerText = data.statistika.jamiSarflandi.toLocaleString();
+  document.getElementById('standartTil').value = data.settings.til;
+  document.getElementById('standartDizayn').value = data.settings.dizayn;
+  document.getElementById('refKod').innerText = data.referralKod;
+  document.getElementById('refLink').value = window.location.origin + '/kirish.html?ref=' + data.referralKod;
+}
+
+function linkNusxala() {
+  const input = document.getElementById('refLink');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => {
+    const ok = document.getElementById('nusxaOk');
+    ok.style.display = 'block';
+    setTimeout(() => ok.style.display = 'none', 2000);
+  });
+}
+
+async function tranzaksiyalarniYuklash() {
+  const res = await fetch('/api/transactions');
+  const data = await res.json();
+  const list = document.getElementById('txList');
+  list.innerHTML = '';
+  if (data.transactions.length === 0) {
+    document.getElementById('txBosh').style.display = 'block';
+    return;
+  }
+  document.getElementById('txBosh').style.display = 'none';
+  data.transactions.forEach(tx => {
+    const div = document.createElement('div');
+    div.className = 'tx-item';
+    const sana = new Date(tx.sana).toLocaleString('uz-UZ');
+    const belgi = tx.summa > 0 ? '+' : '';
+    const klass = tx.summa > 0 ? 'tx-plus' : 'tx-minus';
+    div.innerHTML = `<div class="tx-info"><span class="tx-izoh">${tx.izoh}</span><span class="tx-sana">${sana}</span></div><div class="${klass}">${belgi}${tx.summa.toLocaleString()} so'm</div>`;
+    list.appendChild(div);
+  });
+}
+
+async function sozlamaSaqlash() {
+  const til = document.getElementById('standartTil').value;
+  const dizayn = document.getElementById('standartDizayn').value;
+  await fetch('/api/settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ til, dizayn })
+  });
+  const ok = document.getElementById('sozlamaOk');
+  ok.style.display = 'block';
+  setTimeout(() => ok.style.display = 'none', 2500);
+}
+
+async function parolOzgartir() {
+  const eskiParol = document.getElementById('eskiParol').value;
+  const yangiParol = document.getElementById('yangiParol').value;
+  const xato = document.getElementById('parolXato');
+  const ok = document.getElementById('parolOk');
+  xato.style.display = 'none'; ok.style.display = 'none';
+  if (!eskiParol || !yangiParol) {
+    xato.innerText = "Barcha maydonlarni to'ldiring";
+    xato.style.display = 'block';
+    return;
+  }
+  const res = await fetch('/api/change-password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ eskiParol, yangiParol })
+  });
+  const data = await res.json();
+  if (data.xato) { xato.innerText = data.xato; xato.style.display = 'block'; return; }
+  ok.style.display = 'block';
+  document.getElementById('eskiParol').value = '';
+  document.getElementById('yangiParol').value = '';
+}
+
+async function chiqish() {
+  await fetch('/api/logout', { method: 'POST' });
+  window.location.href = '/kirish.html';
+}
+
+yuklash();
+</script>
+</body>
+</html>

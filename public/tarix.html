@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarix — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .star-btn { background: none; border: none; font-size: 20px; cursor: pointer; float: right; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>📜 Tarix</b>
+    <div class="nav-links">
+      <a href="/xizmat.html">Xizmatlar</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>Yaratilgan ishlar</h1>
+    <p class="subtitle">Avval yaratgan referat, mustaqil ish va slaydlaringiz</p>
+
+    <div class="tabs2">
+      <div class="tab2 active" onclick="filtrOzgar('barchasi')">Barchasi</div>
+      <div class="tab2" onclick="filtrOzgar('sevimli')">⭐ Sevimlilar</div>
+    </div>
+
+    <div id="list"></div>
+    <p id="boshMatn" style="display:none; color:var(--text-sub); font-size:14px; text-align:center; margin-top:20px;">Hali hech narsa yo'q</p>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+const nomlar = { 'referat': '📄 Referat', 'mustaqil ish': '📝 Mustaqil ish', 'slayd matni': '📊 Slayd' };
+let hammaTarix = [];
+let joriyFiltr = 'barchasi';
+
+async function yuklash() {
+  const res = await fetch('/api/history');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  hammaTarix = data.history;
+  chizish();
+}
+
+function filtrOzgar(f) {
+  joriyFiltr = f;
+  document.querySelectorAll('.tab2').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  chizish();
+}
+
+function chizish() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  const korsatilgan = joriyFiltr === 'sevimli' ? hammaTarix.filter(i => i.sevimli) : hammaTarix;
+
+  if (korsatilgan.length === 0) {
+    document.getElementById('boshMatn').style.display = 'block';
+    return;
+  }
+  document.getElementById('boshMatn').style.display = 'none';
+
+  korsatilgan.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    const sana = new Date(item.sana).toLocaleString('uz-UZ');
+    const yulduz = item.sevimli ? '⭐' : '☆';
+    let ichki = `<button class="star-btn" onclick="sevimliBosildi('${item.id}')">${yulduz}</button>
+      <div class="turi">${nomlar[item.turi] || item.turi}</div>
+      <div class="mavzu">${item.mavzu}</div>
+      <div class="sana">${sana}</div>`;
+    if (item.fayl) {
+      ichki += `<a href="${item.fayl}" download style="display:inline-block; margin-top:8px; font-size:13px; color:#6366f1; font-weight:600;">⬇️ Yuklab olish</a>`;
+    }
+    div.innerHTML = ichki;
+    list.appendChild(div);
+  });
+}
+
+async function sevimliBosildi(id) {
+  const res = await fetch('/api/toggle-favorite', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  const data = await res.json();
+  const item = hammaTarix.find(i => i.id === id);
+  if (item) item.sevimli = data.sevimli;
+  chizish();
+}
+
+yuklash();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kirish — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .tabs { display: flex; background: var(--box-bg); border-radius: 10px; padding: 4px; margin-bottom: 20px; }
+  .tab { flex: 1; text-align: center; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--text-sub); }
+  .tab.active { background: var(--card-bg); color: #6366f1; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .xato { color: #dc2626; font-size: 13px; margin-top: 10px; text-align: center; display: none; }
+  .bonus-info { background: #ecfdf5; color: #16a34a; font-size: 12px; text-align: center; padding: 10px; border-radius: 8px; margin-top: 12px; display: none; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>🤖 AI Yordamchi</b>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+
+  <div class="card">
+    <h1 style="text-align:center;">🤖 AI Yordamchi</h1>
+    <p class="subtitle" style="text-align:center;">Referat, mustaqil ish va slaydlar</p>
+
+    <div class="tabs">
+      <div class="tab active" id="tabKirish" onclick="switchTab('kirish')">Kirish</div>
+      <div class="tab" id="tabRoyxat" onclick="switchTab('royxat')">Ro'yxatdan o'tish</div>
+    </div>
+
+    <input id="username" placeholder="Login" autocomplete="username">
+    <input id="password" type="password" placeholder="Parol" autocomplete="current-password" style="margin-top:10px;">
+    <input id="referralKod" placeholder="Taklif kodi (ixtiyoriy)" style="margin-top:10px; display:none;">
+
+    <p class="bonus-info" id="bonusInfo">🎁 Ro'yxatdan o'tsangiz 1000 so'm bonus, taklif kodi kiritsangiz yana +1000 so'm!</p>
+
+    <button class="primary" id="btn" onclick="submitForm()">Kirish</button>
+    <p class="xato" id="xato"></p>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+let mode = 'kirish';
+
+const urlParams = new URLSearchParams(window.location.search);
+const refFromUrl = urlParams.get('ref');
+if (refFromUrl) {
+  switchTab('royxat');
+  setTimeout(() => { document.getElementById('referralKod').value = refFromUrl; }, 0);
+}
+
+function switchTab(t) {
+  mode = t;
+  document.getElementById('tabKirish').classList.toggle('active', t === 'kirish');
+  document.getElementById('tabRoyxat').classList.toggle('active', t === 'royxat');
+  document.getElementById('btn').innerText = t === 'kirish' ? 'Kirish' : "Ro'yxatdan o'tish";
+  document.getElementById('referralKod').style.display = t === 'royxat' ? 'block' : 'none';
+  document.getElementById('bonusInfo').style.display = t === 'royxat' ? 'block' : 'none';
+  document.getElementById('xato').style.display = 'none';
+}
+
+async function submitForm() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  const referralKod = document.getElementById('referralKod').value.trim();
+  const xato = document.getElementById('xato');
+  const btn = document.getElementById('btn');
+
+  if (!username || !password) {
+    xato.innerText = "Login va parolni to'ldiring";
+    xato.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  const url = mode === 'kirish' ? '/api/login' : '/api/register';
+  const body = mode === 'kirish' ? { username, password } : { username, password, referralKod };
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    btn.disabled = false;
+
+    if (data.xato) {
+      xato.innerText = data.xato;
+      xato.style.display = 'block';
+      return;
+    }
+    window.location.href = '/index.html';
+  } catch (err) {
+    btn.disabled = false;
+    xato.innerText = 'Xatolik yuz berdi';
+    xato.style.display = 'block';
+  }
+}
+</script>
+</body>
+</html>

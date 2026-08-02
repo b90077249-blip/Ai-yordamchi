@@ -1,0 +1,116 @@
+:root {
+  --bg1: #1e293b; --bg2: #334155; --bg3: #0f172a;
+  --card-bg: rgba(255,255,255,0.97);
+  --text-main: #1e293b; --text-sub: #64748b;
+  --border: #e2e8f0; --box-bg: #f8fafc;
+  --input-bg: #ffffff;
+}
+.dark {
+  --bg1: #020617; --bg2: #0f172a; --bg3: #020617;
+  --card-bg: rgba(15,23,42,0.97);
+  --text-main: #f1f5f9; --text-sub: #94a3b8;
+  --border: #334155; --box-bg: #1e293b;
+  --input-bg: #1e293b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 50%, var(--bg3) 100%);
+  min-height: 100vh; padding: 20px; transition: background 0.3s;
+}
+.navbar {
+  max-width: 480px; margin: 0 auto 16px; display: flex; justify-content: space-between;
+  align-items: center; color: white; font-size: 14px;
+}
+.nav-links { display: flex; gap: 14px; align-items: center; }
+.nav-links a { color: white; text-decoration: none; font-size: 13px; opacity: 0.9; }
+.theme-btn {
+  background: rgba(255,255,255,0.15); border: none; color: white; width: 34px; height: 34px;
+  border-radius: 50%; cursor: pointer; font-size: 16px;
+}
+.card {
+  background: var(--card-bg); border-radius: 20px; padding: 32px 24px;
+  max-width: 480px; margin: 0 auto; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  color: var(--text-main);
+}
+h1 { font-size: 24px; margin-bottom: 4px; color: var(--text-main); }
+.subtitle { color: var(--text-sub); font-size: 14px; margin-bottom: 24px; }
+label { display: block; font-size: 13px; font-weight: 600; color: var(--text-sub); margin-bottom: 6px; margin-top: 16px; }
+input, select {
+  width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px;
+  font-size: 15px; outline: none; background: var(--input-bg); color: var(--text-main);
+}
+input:focus, select:focus { border-color: #6366f1; }
+button.primary, a.btn {
+  display: block; width: 100%; margin-top: 22px; padding: 14px; border: none; border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white;
+  font-size: 16px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none;
+}
+button:disabled { opacity: 0.6; }
+.loader { display: none; text-align: center; margin-top: 20px; color: #6366f1; font-size: 14px; }
+.spinner {
+  width: 24px; height: 24px; border: 3px solid #e0e7ff; border-top-color: #6366f1;
+  border-radius: 50%; margin: 0 auto 8px; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.natija-box {
+  margin-top: 20px; padding: 18px; background: var(--box-bg); border-radius: 12px;
+  border: 1px solid var(--border); white-space: pre-wrap; font-size: 14px; line-height: 1.6;
+  color: var(--text-main); max-height: 300px; overflow-y: auto;
+}
+.download-btn { display: none; background: #16a34a; }
+.history-item {
+  padding: 14px; background: var(--box-bg); border-radius: 10px; margin-top: 10px;
+  border: 1px solid var(--border);
+}
+.history-item .turi { font-size: 12px; color: #6366f1; font-weight: 600; }
+.history-item .mavzu { font-size: 15px; color: var(--text-main); margin-top: 2px; }
+.history-item .sana { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+.feature { display: flex; gap: 12px; padding: 12px 0; align-items: flex-start; }
+.feature-icon { font-size: 22px; }
+.feature-text b { display: block; color: var(--text-main); font-size: 14px; }
+.feature-text span { color: var(--text-sub); font-size: 13px; }
+
+/* --- Xizmatlar katalogi --- */
+.services-grid { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.service-card {
+  display: flex; align-items: center; gap: 16px; padding: 20px;
+  border-radius: 16px; text-decoration: none; color: white;
+  transition: transform 0.15s; position: relative; overflow: hidden;
+}
+.service-card:active { transform: scale(0.98); }
+.service-card.referat { background: linear-gradient(135deg, #0ea5e9, #0369a1); }
+.service-card.mustaqil { background: linear-gradient(135deg, #f59e0b, #b45309); }
+.service-card.slayd { background: linear-gradient(135deg, #a855f7, #6b21a8); }
+.service-icon-big { font-size: 34px; }
+.service-info b { display: block; font-size: 17px; margin-bottom: 3px; }
+.service-info span { font-size: 13px; opacity: 0.9; }
+.service-arrow { margin-left: auto; font-size: 20px; opacity: 0.8; }
+
+/* --- Xizmat sahifa boshi --- */
+.service-header { text-align: center; margin-bottom: 24px; }
+.service-header .emoji-big { font-size: 44px; display: block; margin-bottom: 8px; }
+.narx-badge {
+  display: inline-block; background: var(--box-bg); color: var(--text-sub);
+  padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  margin-top: 8px; border: 1px solid var(--border);
+}
+
+/* --- Profil kengaytmasi --- */
+.stat-grid { display: flex; gap: 10px; margin-bottom: 20px; }
+.stat-box { flex: 1; background: var(--box-bg); border-radius: 12px; padding: 16px 10px; text-align: center; border: 1px solid var(--border); }
+.stat-num { font-size: 22px; font-weight: 700; color: var(--text-main); }
+.stat-label { font-size: 11px; color: var(--text-sub); margin-top: 4px; }
+.section-title { font-size: 15px; font-weight: 700; color: var(--text-main); margin: 22px 0 10px; }
+.tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.tx-plus { color: #16a34a; font-weight: 700; }
+.tx-minus { color: #dc2626; font-weight: 700; }
+.tx-info span { display: block; }
+.tx-izoh { color: var(--text-main); }
+.tx-sana { color: var(--text-sub); font-size: 11px; margin-top: 2px; }
+.tabs2 { display: flex; background: var(--box-bg); border-radius: 10px; padding: 4px; margin: 16px 0; overflow-x: auto; }
+.tab2 { flex: 1; text-align: center; padding: 9px 6px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; color: var(--text-sub); white-space: nowrap; }
+.tab2.active { background: var(--card-bg); color: #6366f1; }
+.panel { display: none; }
+.panel.active { display: block; }
+.small-btn { padding: 10px; font-size: 14px; margin-top: 10px; }
