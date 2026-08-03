@@ -31,6 +31,12 @@ function requireAuth(req, res, next) {
   next();
 }
 
+function requireAdmin(req, res, next) {
+  if (!req.session.username) return res.status(401).json({ xato: 'Avval tizimga kiring' });
+  if (req.session.username !== process.env.ADMIN_USERNAME) return res.status(403).json({ xato: 'Sizda ruxsat yo\'q' });
+  next();
+}
+
 const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 10,
@@ -94,7 +100,6 @@ app.post('/api/register', loginLimiter, async (req, res) => {
     const referrer = bosUserniTayyorla(users[tozaRefKod], tozaRefKod);
     referrer.balance += REFERRAL_BONUS;
     referrer.transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: `Do'stingiz "${username}" ro'yxatdan o'tdi` });
-
     yangiUser.balance += REFERRAL_BONUS;
     yangiUser.transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: 'Taklif kodi bonusi' });
     yangiUser.referredBy = tozaRefKod;
@@ -129,6 +134,7 @@ app.get('/api/profile', requireAuth, (req, res) => {
     balance: user.balance,
     settings: user.settings,
     referralKod: user.referralKod,
+    isAdmin: req.session.username === process.env.ADMIN_USERNAME,
     statistika: { jamiIshlar, jamiSarflandi }
   });
 });
@@ -157,9 +163,7 @@ app.post('/api/settings', requireAuth, (req, res) => {
 
 app.post('/api/change-password', requireAuth, async (req, res) => {
   const { eskiParol, yangiParol } = req.body;
-  if (!yangiParol || yangiParol.length < 4) {
-    return res.status(400).json({ xato: "Yangi parol kamida 4 belgi bo'lsin" });
-  }
+  if (!yangiParol || yangiParol.length < 4) return res.status(400).json({ xato: "Yangi parol kamida 4 belgi bo'lsin" });
   const users = loadUsers();
   const user = users[req.session.username];
   const match = await bcrypt.compare(eskiParol, user.passwordHash);
@@ -180,35 +184,54 @@ app.post('/api/toggle-favorite', requireAuth, (req, res) => {
   res.json({ ok: true, sevimli: item.sevimli });
 });
 
+// --- ADMIN API'lar (faqat ADMIN_USERNAME bilan kirgan sessiyaga ruxsat) ---
+app.post('/api/admin/add-balance', requireAdmin, (req, res) => {
+  const { username, amount } = req.body;
+  const users = loadUsers();
+  if (!users[username]) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
+  const user = bosUserniTayyorla(users[username], username);
+  user.balance += Number(amount);
+  user.transactions.push({ sana: new Date().toISOString(), tur: 'toldirish', summa: Number(amount), izoh: "Admin orqali balans to'ldirildi" });
+  saveUsers(users);
+  res.json({ ok: true, yangiBalans: user.balance });
+});
+
+app.post('/api/admin/reset-password', requireAdmin, async (req, res) => {
+  const { username, yangiParol } = req.body;
+  if (!yangiParol || yangiParol.length < 4) return res.status(400).json({ xato: "Yangi parol kamida 4 belgi bo'lsin" });
+  const users = loadUsers();
+  if (!users[username]) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
+  users[username].passwordHash = await bcrypt.hash(yangiParol, 10);
+  saveUsers(users);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  const users = loadUsers();
+  const list = Object.keys(users).map(username => {
+    const u = bosUserniTayyorla(users[username], username);
+    return { username, balance: u.balance, jamiIshlar: u.history.length, jamiSarflandi: u.history.length * NARX };
+  });
+  const umumiyFoydalanuvchilar = list.length;
+  const umumiySorovlar = list.reduce((s, u) => s + u.jamiIshlar, 0);
+  const umumiyDaromad = list.reduce((s, u) => s + u.jamiSarflandi, 0);
+  res.json({ users: list.sort((a, b) => b.jamiSarflandi - a.jamiSarflandi), statistika: { umumiyFoydalanuvchilar, umumiySorovlar, umumiyDaromad } });
+});
+
 async function askAI(prompt, maxUrinish = 3) {
   let oxirgiXato;
   for (let i = 0; i < maxUrinish; i++) {
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        }
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) }
       );
       const data = await response.json();
-      if (data.error) {
-        oxirgiXato = new Error(data.error.message || 'AI xatosi');
-        await new Promise(r => setTimeout(r, 1000));
-        continue;
-      }
+      if (data.error) { oxirgiXato = new Error(data.error.message || 'AI xatosi'); await new Promise(r => setTimeout(r, 1000)); continue; }
       const matn = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!matn || matn.trim().length === 0) {
-        oxirgiXato = new Error("AI bo'sh javob qaytardi");
-        await new Promise(r => setTimeout(r, 1000));
-        continue;
-      }
+      if (!matn || matn.trim().length === 0) { oxirgiXato = new Error("AI bo'sh javob qaytardi"); await new Promise(r => setTimeout(r, 1000)); continue; }
       return matn;
-    } catch (err) {
-      oxirgiXato = err;
-      await new Promise(r => setTimeout(r, 1000));
-    }
+    } catch (err) { oxirgiXato = err; await new Promise(r => setTimeout(r, 1000)); }
   }
   throw oxirgiXato || new Error("AI'dan javob olinmadi");
 }
@@ -224,10 +247,7 @@ async function askAIJson(prompt, maxUrinish = 3) {
       if (startIdx === -1 || endIdx === -1) throw new Error('JSON topilmadi');
       raw = raw.slice(startIdx, endIdx + 1);
       return JSON.parse(raw);
-    } catch (err) {
-      oxirgiXato = err;
-      await new Promise(r => setTimeout(r, 800));
-    }
+    } catch (err) { oxirgiXato = err; await new Promise(r => setTimeout(r, 800)); }
   }
   throw oxirgiXato || new Error("To'g'ri formatdagi javob olinmadi");
 }
@@ -235,35 +255,25 @@ async function askAIJson(prompt, maxUrinish = 3) {
 async function getSlideImage(query) {
   if (!process.env.PEXELS_API_KEY) return null;
   try {
-    const res = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=1`, {
-      headers: { Authorization: process.env.PEXELS_API_KEY }
-    });
+    const res = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=1`, { headers: { Authorization: process.env.PEXELS_API_KEY } });
     const data = await res.json();
     if (data.photos && data.photos.length > 0) {
       const imgRes = await fetch(data.photos[0].src.medium);
       const buffer = await imgRes.buffer();
       return `data:image/jpeg;base64,${buffer.toString('base64')}`;
     }
-  } catch (e) {
-    console.error('Rasm topilmadi:', e.message);
-  }
+  } catch (e) { console.error('Rasm topilmadi:', e.message); }
   return null;
 }
 
 async function matnniDocxQil(mavzu, matn) {
   const qatorlar = matn.split('\n').filter(q => q.trim().length > 0);
-  const paragraflar = [
-    new Paragraph({ text: mavzu, heading: HeadingLevel.TITLE }),
-    new Paragraph({ text: '' })
-  ];
+  const paragraflar = [new Paragraph({ text: mavzu, heading: HeadingLevel.TITLE }), new Paragraph({ text: '' })];
   for (const qator of qatorlar) {
     const tozaQator = qator.replace(/^#+\s*/, '').trim();
     const sarlavhaMi = /^#+\s/.test(qator) || /^(KIRISH|ASOSIY QISM|XULOSA|FOYDALANILGAN ADABIYOTLAR|[A-ZА-Я\s]{5,40})$/.test(tozaQator);
-    if (sarlavhaMi && tozaQator.length < 60) {
-      paragraflar.push(new Paragraph({ text: tozaQator, heading: HeadingLevel.HEADING_1, spacing: { before: 200, after: 100 } }));
-    } else {
-      paragraflar.push(new Paragraph({ children: [new TextRun(tozaQator)], spacing: { after: 150 } }));
-    }
+    if (sarlavhaMi && tozaQator.length < 60) paragraflar.push(new Paragraph({ text: tozaQator, heading: HeadingLevel.HEADING_1, spacing: { before: 200, after: 100 } }));
+    else paragraflar.push(new Paragraph({ children: [new TextRun(tozaQator)], spacing: { after: 150 } }));
   }
   const doc = new Document({ sections: [{ children: paragraflar }] });
   const buffer = await Packer.toBuffer(doc);
@@ -272,27 +282,20 @@ async function matnniDocxQil(mavzu, matn) {
   return `/downloads/${fileName}`;
 }
 
-function yangiId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
+function yangiId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
 app.post('/api/generate', requireAuth, generateLimiter, async (req, res) => {
   const users = loadUsers();
   const user = bosUserniTayyorla(users[req.session.username], req.session.username);
 
-  if (user.balance < NARX) {
-    return res.status(402).json({ xato: `Balansingiz yetarli emas. Kerak: ${NARX} so'm, mavjud: ${user.balance} so'm` });
-  }
+  if (user.balance < NARX) return res.status(402).json({ xato: `Balansingiz yetarli emas. Kerak: ${NARX} so'm, mavjud: ${user.balance} so'm` });
 
   const { mavzu, turi, slaydSoni, til, dizayn } = req.body;
-  if (!mavzu || mavzu.trim().length < 2) {
-    return res.status(400).json({ xato: "Mavzuni to'liqroq kiriting" });
-  }
+  if (!mavzu || mavzu.trim().length < 2) return res.status(400).json({ xato: "Mavzuni to'liqroq kiriting" });
   const tilNomi = TIL_NOMLARI[til] || "o'zbek";
 
   try {
     let javob;
-
     if (turi === 'slayd matni') {
       const soni = Math.min(Math.max(parseInt(slaydSoni) || 6, 3), 15);
       const prompt = `"${mavzu}" mavzusida taqdimot uchun ${soni} ta slayd tayyorla.
@@ -308,17 +311,13 @@ QAT'IY TALABLAR:
 6. Til: ${tilNomi}`;
 
       const dataJson = await askAIJson(prompt);
-      if (!dataJson.slaydlar || !Array.isArray(dataJson.slaydlar) || dataJson.slaydlar.length === 0) {
-        throw new Error("AI slaydlar tuzilmasini noto'g'ri qaytardi");
-      }
+      if (!dataJson.slaydlar || !Array.isArray(dataJson.slaydlar) || dataJson.slaydlar.length === 0) throw new Error("AI slaydlar tuzilmasini noto'g'ri qaytardi");
 
       const tanlanganDizayn = DIZAYNLAR[dizayn] || DIZAYNLAR.biznes;
       const pptx = new PptxGenJS();
       const titleSlide = pptx.addSlide();
       titleSlide.background = { color: tanlanganDizayn.fon };
-      titleSlide.addText(dataJson.sarlavha || mavzu, {
-        x: 0.5, y: 2, w: 9, h: 1.5, fontSize: 36, bold: true, color: tanlanganDizayn.sarlavhaRang, align: 'center'
-      });
+      titleSlide.addText(dataJson.sarlavha || mavzu, { x: 0.5, y: 2, w: 9, h: 1.5, fontSize: 36, bold: true, color: tanlanganDizayn.sarlavhaRang, align: 'center' });
       titleSlide.addShape('rect', { x: 3.5, y: 3.6, w: 3, h: 0.05, fill: { color: tanlanganDizayn.urgu } });
 
       for (const slide of dataJson.slaydlar) {
@@ -335,7 +334,6 @@ QAT'IY TALABLAR:
       const fileName = `slayd-${Date.now()}.pptx`;
       await pptx.writeFile({ fileName: `downloads/${fileName}` });
       javob = { turi: 'pptx', fayl: `/downloads/${fileName}`, natija: `${dataJson.slaydlar.length} ta slayd tayyor bo'ldi` };
-
     } else {
       const prompt = `Sen tajribali o'qituvchi va ilmiy muharrirsan. "${mavzu}" mavzusida to'liq ${turi} yoz.
 
@@ -353,9 +351,7 @@ QAT'IY TALABLAR:
 Faqat tayyor matnni yoz, "Mana sizning referatingiz" kabi kirish so'zlarsiz boshla.`;
 
       const natija = await askAI(prompt);
-      if (natija.trim().length < 200) {
-        throw new Error("AI juda qisqa javob qaytardi, qaytadan urinib ko'ring");
-      }
+      if (natija.trim().length < 200) throw new Error("AI juda qisqa javob qaytardi, qaytadan urinib ko'ring");
       const docxFayl = await matnniDocxQil(mavzu, natija);
       javob = { turi: 'matn', natija, fayl: docxFayl };
     }
@@ -370,32 +366,6 @@ Faqat tayyor matnni yoz, "Mana sizning referatingiz" kabi kirish so'zlarsiz bosh
     console.error('Generatsiya xatosi:', err.message);
     res.status(500).json({ xato: "AI hozircha javob bera olmadi. Iltimos, qaytadan urinib ko'ring. Balansingizdan pul yechilmadi." });
   }
-});
-
-app.post('/api/admin/add-balance', (req, res) => {
-  const { adminPassword, username, amount } = req.body;
-  if (adminPassword !== process.env.ADMIN_PASSWORD) return res.status(403).json({ xato: 'Admin parol xato' });
-  const users = loadUsers();
-  if (!users[username]) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
-  const user = bosUserniTayyorla(users[username], username);
-  user.balance += Number(amount);
-  user.transactions.push({ sana: new Date().toISOString(), tur: 'toldirish', summa: Number(amount), izoh: "Admin orqali balans to'ldirildi" });
-  saveUsers(users);
-  res.json({ ok: true, yangiBalans: user.balance });
-});
-
-app.get('/api/admin/users', (req, res) => {
-  const { adminPassword } = req.query;
-  if (adminPassword !== process.env.ADMIN_PASSWORD) return res.status(403).json({ xato: 'Admin parol xato' });
-  const users = loadUsers();
-  const list = Object.keys(users).map(username => {
-    const u = bosUserniTayyorla(users[username], username);
-    return { username, balance: u.balance, jamiIshlar: u.history.length, jamiSarflandi: u.history.length * NARX };
-  });
-  const umumiyFoydalanuvchilar = list.length;
-  const umumiySorovlar = list.reduce((s, u) => s + u.jamiIshlar, 0);
-  const umumiyDaromad = list.reduce((s, u) => s + u.jamiSarflandi, 0);
-  res.json({ users: list.sort((a, b) => b.jamiSarflandi - a.jamiSarflandi), statistika: { umumiyFoydalanuvchilar, umumiySorovlar, umumiyDaromad } });
 });
 
 app.listen(PORT, () => { console.log(`Server ${PORT}-portda ishga tushdi`); });

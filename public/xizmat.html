@@ -13,6 +13,7 @@
       <a href="/index.html">Bosh sahifa</a>
       <a href="/tarix.html">Tarix</a>
       <a href="/profil.html">Profil</a>
+      <a href="/panel.html" id="adminLink" style="display:none;">🔐 Boshqaruv</a>
       <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
     </div>
   </div>
@@ -59,7 +60,14 @@ async function balansniYangila() {
   const data = await res.json();
   document.getElementById('balansChip').innerText = '💰 ' + data.balance.toLocaleString() + " so'm";
 }
+async function adminTekshir() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) return;
+  const data = await res.json();
+  if (data.isAdmin) document.getElementById('adminLink').style.display = 'inline';
+}
 balansniYangila();
+adminTekshir();
 </script>
 </body>
 </html>
