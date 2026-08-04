@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kirish — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .auth-box { max-width: 380px; margin: 40px auto; }
+  .xato-msg { color: #dc2626; font-size: 13px; margin-top: 10px; display: none; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>🎓 Talaba Portali</b>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+
+  <div class="card auth-box">
+    <div class="tabs2">
+      <div class="tab2 active" onclick="tabOzgar('kirish')">Kirish</div>
+      <div class="tab2" onclick="tabOzgar('royxat')">Ro'yxatdan o'tish</div>
+    </div>
+
+    <!-- KIRISH FORMASI -->
+    <form id="kirishForm" onsubmit="kirish(event)">
+      <label>Login</label>
+      <input id="kLogin" placeholder="Loginingizni kiriting" required>
+
+      <label>Parol</label>
+      <input id="kParol" type="password" placeholder="Parolingizni kiriting" required>
+
+      <button type="submit" class="primary" style="margin-top:16px;">Tizimga kirish</button>
+    </form>
+
+    <!-- RO'YXATDAN O'TISH FORMASI -->
+    <form id="royxatForm" onsubmit="royxat(event)" style="display:none;">
+      <label>Yangi Login</label>
+      <input id="rLogin" placeholder="Login o'ylab toping" required>
+
+      <label>Yangi Parol</label>
+      <input id="rParol" type="password" placeholder="Parol kiriting" required>
+
+      <label>Taklif kodi (Referral - ixtiyoriy)</label>
+      <input id="rRef" placeholder="Masalan: REF123">
+
+      <button type="submit" class="primary" style="margin-top:16px;">Ro'yxatdan o'tish (+1000 so'm bonus)</button>
+    </form>
+
+    <p class="xato-msg" id="xatoMsg"></p>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+// URL param orqali referral kodni avtomatik ushlash
+const urlParams = new URLSearchParams(window.location.search);
+const refParam = urlParams.get('ref');
+if (refParam) {
+  tabOzgar('royxat');
+  document.getElementById('rRef').value = refParam;
+}
+
+function tabOzgar(tur) {
+  document.querySelectorAll('.tab2').forEach(t => t.classList.remove('active'));
+  document.getElementById('xatoMsg').style.display = 'none';
+  if (tur === 'kirish') {
+    event.target.classList.add('active');
+    document.getElementById('kirishForm').style.display = 'block';
+    document.getElementById('royxatForm').style.display = 'none';
+  } else {
+    if (event) event.target.classList.add('active');
+    document.getElementById('kirishForm').style.display = 'none';
+    document.getElementById('royxatForm').style.display = 'block';
+  }
+}
+
+async function kirish(e) {
+  e.preventDefault();
+  const username = document.getElementById('kLogin').value.trim();
+  const password = document.getElementById('kParol').value;
+  const xato = document.getElementById('xatoMsg');
+
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+
+  const data = await res.json();
+  if (!res.ok || data.xato) {
+    xato.innerText = data.xato || 'Kirishda xatolik';
+    xato.style.display = 'block';
+  } else {
+    window.location.href = '/xizmat.html';
+  }
+}
+
+async function royxat(e) {
+  e.preventDefault();
+  const username = document.getElementById('rLogin').value.trim();
+  const password = document.getElementById('rParol').value;
+  const refCode = document.getElementById('rRef').value.trim();
+  const xato = document.getElementById('xatoMsg');
+
+  const res = await fetch('/api/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, refCode })
+  });
+
+  const data = await res.json();
+  if (!res.ok || data.xato) {
+    xato.innerText = data.xato || "Ro'yxatdan o'tishda xatolik";
+    xato.style.display = 'block';
+  } else {
+    window.location.href = '/xizmat.html';
+  }
+}
+</script>
+</body>
+</html>

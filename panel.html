@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boshqaruv paneli</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .stat-row { display: flex; gap: 10px; margin-bottom: 16px; }
+  .user-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .user-name { font-weight: 600; color: var(--text-main); }
+  .user-details { color: var(--text-sub); font-size: 11px; }
+  .natija { margin-top: 10px; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>🔐 Boshqaruv paneli</b>
+    <div class="nav-links">
+      <a href="/xizmat.html">Xizmatlar</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>💰 Balans qo'shish</h1>
+    <label>Foydalanuvchi logini</label>
+    <input id="username" placeholder="login">
+    <label>Summasi (so'm)</label>
+    <input id="amount" type="number" placeholder="masalan 5000">
+    <button class="primary small-btn" onclick="qoshish()">Balans qo'shish</button>
+    <p class="natija" id="natija"></p>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h1>🔑 Parolni tiklash</h1>
+    <label>Foydalanuvchi logini</label>
+    <input id="resetUsername" placeholder="login">
+    <label>Yangi parol</label>
+    <input id="resetParol" type="text" placeholder="yangi parol">
+    <button class="primary small-btn" onclick="parolTiklash()">Parolni o'rnatish</button>
+    <p class="natija" id="resetNatija"></p>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h1>📊 Foydalanuvchilar</h1>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-num" id="stFoydalanuvchi">0</div><div class="stat-label">Foydalanuvchi</div></div>
+      <div class="stat-box"><div class="stat-num" id="stSorov">0</div><div class="stat-label">So'rovlar</div></div>
+      <div class="stat-box"><div class="stat-num" id="stDaromad">0</div><div class="stat-label">Daromad</div></div>
+    </div>
+    <div id="userList"></div>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+function escapeHTML(str) {
+  if (!str) return '';
+  return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
+}
+
+async function tekshirish() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  if (!data.isAdmin) { window.location.href = '/xizmat.html'; return; }
+  royxatniYuklash();
+}
+
+async function qoshish() {
+  const username = document.getElementById('username').value.trim();
+  const amount = document.getElementById('amount').value;
+  const natija = document.getElementById('natija');
+  const res = await fetch('/api/admin/add-balance', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, amount })
+  });
+  const data = await res.json();
+  if (data.xato) { natija.style.color = '#dc2626'; natija.innerText = '❌ ' + data.xato; }
+  else { natija.style.color = '#16a34a'; natija.innerText = `✅ Yangi balans: ${data.yangiBalans.toLocaleString()} so'm`; royxatniYuklash(); }
+}
+
+async function parolTiklash() {
+  const username = document.getElementById('resetUsername').value.trim();
+  const yangiParol = document.getElementById('resetParol').value;
+  const natija = document.getElementById('resetNatija');
+  const res = await fetch('/api/admin/reset-password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, yangiParol })
+  });
+  const data = await res.json();
+  if (data.xato) { natija.style.color = '#dc2626'; natija.innerText = '❌ ' + data.xato; }
+  else { natija.style.color = '#16a34a'; natija.innerText = `✅ "${username}" uchun yangi parol o'rnatildi`; }
+}
+
+async function royxatniYuklash() {
+  const res = await fetch('/api/admin/users');
+  const data = await res.json();
+  if (data.xato) return;
+  document.getElementById('stFoydalanuvchi').innerText = data.statistika.umumiyFoydalanuvchilar;
+  document.getElementById('stSorov').innerText = data.statistika.umumiySorovlar;
+  document.getElementById('stDaromad').innerText = data.statistika.umumiyDaromad.toLocaleString();
+  const list = document.getElementById('userList');
+  list.innerHTML = '';
+  data.users.forEach(u => {
+    const div = document.createElement('div');
+    div.className = 'user-row';
+    div.innerHTML = `<div><div class="user-name">${escapeHTML(u.username)}</div><div class="user-details">${u.jamiIshlar} ta ish • ${u.jamiSarflandi.toLocaleString()} so'm sarflagan</div></div><div class="user-name">${u.balance.toLocaleString()} so'm</div>`;
+    list.appendChild(div);
+  });
+}
+
+tekshirish();
+</script>
+</body>
+</html>

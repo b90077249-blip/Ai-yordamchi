@@ -4,17 +4,30 @@ const fetch = require('node-fetch');
 const PptxGenJS = require('pptxgenjs');
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const mongoose = require('mongoose');
 const { Document, Packer, Paragraph, HeadingLevel, TextRun } = require('docx');
 const fs = require('fs');
 const app = express();
 const PORT = 3000;
 
 if (!fs.existsSync('downloads')) fs.mkdirSync('downloads');
-if (!fs.existsSync('users.json')) fs.writeFileSync('users.json', '{}');
 
-function loadUsers() { return JSON.parse(fs.readFileSync('users.json', 'utf8')); }
-function saveUsers(users) { fs.writeFileSync('users.json', JSON.stringify(users, null, 2)); }
+mongoose.connect(process.env.MONGODB_URI)
+  .then(() => console.log('✅ MongoDB ga ulandi'))
+  .catch(err => console.error('❌ MongoDB ulanish xatosi:', err.message));
+
+const userSchema = new mongoose.Schema({
+  username: { type: String, unique: true, required: true },
+  passwordHash: String,
+  balance: { type: Number, default: 0 },
+  history: { type: Array, default: [] },
+  transactions: { type: Array, default: [] },
+  settings: { type: Object, default: { til: 'uz', dizayn: 'biznes' } },
+  referralKod: String,
+  referredBy: { type: String, default: null }
+});
+const User = mongoose.model('User', userSchema);
 
 app.use(express.static('public'));
 app.use('/downloads', express.static('downloads'));
@@ -40,25 +53,16 @@ function requireAdmin(req, res, next) {
 const loginLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => req.body.username || req.ip,
+  keyGenerator: (req) => req.body.username || ipKeyGenerator(req.ip),
   message: { xato: "Juda ko'p urinish qildingiz. 10 daqiqadan so'ng qaytadan urinib ko'ring." }
 });
 
 const generateLimiter = rateLimit({
   windowMs: 30 * 1000,
   max: 1,
-  keyGenerator: (req) => req.session.username || req.ip,
+  keyGenerator: (req) => req.session.username || ipKeyGenerator(req.ip),
   message: { xato: "Juda tez-tez so'rov yuboryapsiz. 30 soniya kutib, qaytadan urinib ko'ring." }
 });
-
-function bosUserniTayyorla(user, username) {
-  if (!user.history) user.history = [];
-  if (!user.transactions) user.transactions = [];
-  if (!user.settings) user.settings = { til: 'uz', dizayn: 'biznes' };
-  if (!user.referralKod) user.referralKod = username || null;
-  if (user.referredBy === undefined) user.referredBy = null;
-  return user;
-}
 
 const NARX = 1000;
 const SIGNUP_BONUS = 1000;
@@ -74,59 +78,69 @@ const DIZAYNLAR = {
 };
 
 app.post('/api/register', loginLimiter, async (req, res) => {
-  const { username, password, referralKod } = req.body;
-  if (!username || !password || password.length < 4) {
-    return res.status(400).json({ xato: 'Login va parol kiriting (parol kamida 4 belgi)' });
-  }
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-    return res.status(400).json({ xato: "Login faqat lotin harflari, raqam va pastki chiziqdan iborat bo'lsin (3-20 belgi)" });
-  }
-  const users = loadUsers();
-  if (users[username]) return res.status(400).json({ xato: 'Bu login band, boshqasini tanlang' });
+  try {
+    const { username, password, referralKod } = req.body;
+    if (!username || !password || password.length < 4) {
+      return res.status(400).json({ xato: 'Login va parol kiriting (parol kamida 4 belgi)' });
+    }
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      return res.status(400).json({ xato: "Login faqat lotin harflari, raqam va pastki chiziqdan iborat bo'lsin (3-20 belgi)" });
+    }
+    const mavjud = await User.findOne({ username });
+    if (mavjud) return res.status(400).json({ xato: 'Bu login band, boshqasini tanlang' });
 
-  const hash = await bcrypt.hash(password, 10);
-  const yangiUser = {
-    passwordHash: hash,
-    balance: SIGNUP_BONUS,
-    history: [],
-    transactions: [{ sana: new Date().toISOString(), tur: 'bonus', summa: SIGNUP_BONUS, izoh: "Ro'yxatdan o'tish bonusi" }],
-    settings: { til: 'uz', dizayn: 'biznes' },
-    referralKod: username,
-    referredBy: null
-  };
+    const hash = await bcrypt.hash(password, 10);
+    let balance = SIGNUP_BONUS;
+    const transactions = [{ sana: new Date().toISOString(), tur: 'bonus', summa: SIGNUP_BONUS, izoh: "Ro'yxatdan o'tish bonusi" }];
+    let referredBy = null;
 
-  const tozaRefKod = (referralKod || '').trim();
-  if (tozaRefKod && users[tozaRefKod] && tozaRefKod !== username) {
-    const referrer = bosUserniTayyorla(users[tozaRefKod], tozaRefKod);
-    referrer.balance += REFERRAL_BONUS;
-    referrer.transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: `Do'stingiz "${username}" ro'yxatdan o'tdi` });
-    yangiUser.balance += REFERRAL_BONUS;
-    yangiUser.transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: 'Taklif kodi bonusi' });
-    yangiUser.referredBy = tozaRefKod;
+    const tozaRefKod = (referralKod || '').trim();
+    if (tozaRefKod && tozaRefKod !== username) {
+      const referrer = await User.findOne({ username: tozaRefKod });
+      if (referrer) {
+        referrer.balance += REFERRAL_BONUS;
+        referrer.transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: `Do'stingiz "${username}" ro'yxatdan o'tdi` });
+        await referrer.save();
+        balance += REFERRAL_BONUS;
+        transactions.push({ sana: new Date().toISOString(), tur: 'bonus', summa: REFERRAL_BONUS, izoh: 'Taklif kodi bonusi' });
+        referredBy = tozaRefKod;
+      }
+    }
+
+    const yangiUser = new User({
+      username, passwordHash: hash, balance, transactions,
+      history: [], settings: { til: 'uz', dizayn: 'biznes' },
+      referralKod: username, referredBy
+    });
+    await yangiUser.save();
+
+    req.session.username = username;
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Register xatosi:', err.message);
+    res.status(500).json({ xato: "Ro'yxatdan o'tishda xatolik yuz berdi" });
   }
-
-  users[username] = yangiUser;
-  saveUsers(users);
-  req.session.username = username;
-  res.json({ ok: true });
 });
 
 app.post('/api/login', loginLimiter, async (req, res) => {
-  const { username, password } = req.body;
-  const users = loadUsers();
-  const user = users[username];
-  if (!user) return res.status(400).json({ xato: 'Login yoki parol xato' });
-  const match = await bcrypt.compare(password, user.passwordHash);
-  if (!match) return res.status(400).json({ xato: 'Login yoki parol xato' });
-  req.session.username = username;
-  res.json({ ok: true });
+  try {
+    const { username, password } = req.body;
+    const user = await User.findOne({ username });
+    if (!user) return res.status(400).json({ xato: 'Login yoki parol xato' });
+    const match = await bcrypt.compare(password, user.passwordHash);
+    if (!match) return res.status(400).json({ xato: 'Login yoki parol xato' });
+    req.session.username = username;
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ xato: 'Xatolik yuz berdi' });
+  }
 });
 
 app.post('/api/logout', (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 
-app.get('/api/profile', requireAuth, (req, res) => {
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+app.get('/api/profile', requireAuth, async (req, res) => {
+  const user = await User.findOne({ username: req.session.username });
+  if (!user) return res.status(404).json({ xato: 'Foydalanuvchi topilmadi' });
   const jamiIshlar = user.history.length;
   const jamiSarflandi = jamiIshlar * NARX;
   res.json({
@@ -139,79 +153,74 @@ app.get('/api/profile', requireAuth, (req, res) => {
   });
 });
 
-app.get('/api/history', requireAuth, (req, res) => {
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+app.get('/api/history', requireAuth, async (req, res) => {
+  const user = await User.findOne({ username: req.session.username });
   res.json({ history: user.history.slice().reverse() });
 });
 
-app.get('/api/transactions', requireAuth, (req, res) => {
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+app.get('/api/transactions', requireAuth, async (req, res) => {
+  const user = await User.findOne({ username: req.session.username });
   res.json({ transactions: user.transactions.slice().reverse() });
 });
 
-app.post('/api/settings', requireAuth, (req, res) => {
+app.post('/api/settings', requireAuth, async (req, res) => {
   const { til, dizayn } = req.body;
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+  const user = await User.findOne({ username: req.session.username });
   if (til) user.settings.til = til;
   if (dizayn) user.settings.dizayn = dizayn;
-  saveUsers(users);
+  user.markModified('settings');
+  await user.save();
   res.json({ ok: true, settings: user.settings });
 });
 
 app.post('/api/change-password', requireAuth, async (req, res) => {
   const { eskiParol, yangiParol } = req.body;
   if (!yangiParol || yangiParol.length < 4) return res.status(400).json({ xato: "Yangi parol kamida 4 belgi bo'lsin" });
-  const users = loadUsers();
-  const user = users[req.session.username];
+  const user = await User.findOne({ username: req.session.username });
   const match = await bcrypt.compare(eskiParol, user.passwordHash);
   if (!match) return res.status(400).json({ xato: 'Eski parol xato' });
   user.passwordHash = await bcrypt.hash(yangiParol, 10);
-  saveUsers(users);
+  await user.save();
   res.json({ ok: true });
 });
 
-app.post('/api/toggle-favorite', requireAuth, (req, res) => {
+app.post('/api/toggle-favorite', requireAuth, async (req, res) => {
   const { id } = req.body;
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+  const user = await User.findOne({ username: req.session.username });
   const item = user.history.find(h => h.id === id);
   if (!item) return res.status(404).json({ xato: 'Topilmadi' });
   item.sevimli = !item.sevimli;
-  saveUsers(users);
+  user.markModified('history');
+  await user.save();
   res.json({ ok: true, sevimli: item.sevimli });
 });
 
-// --- ADMIN API'lar (faqat ADMIN_USERNAME bilan kirgan sessiyaga ruxsat) ---
-app.post('/api/admin/add-balance', requireAdmin, (req, res) => {
+app.post('/api/admin/add-balance', requireAdmin, async (req, res) => {
   const { username, amount } = req.body;
-  const users = loadUsers();
-  if (!users[username]) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
-  const user = bosUserniTayyorla(users[username], username);
+  const user = await User.findOne({ username });
+  if (!user) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
   user.balance += Number(amount);
   user.transactions.push({ sana: new Date().toISOString(), tur: 'toldirish', summa: Number(amount), izoh: "Admin orqali balans to'ldirildi" });
-  saveUsers(users);
+  await user.save();
   res.json({ ok: true, yangiBalans: user.balance });
 });
 
 app.post('/api/admin/reset-password', requireAdmin, async (req, res) => {
   const { username, yangiParol } = req.body;
   if (!yangiParol || yangiParol.length < 4) return res.status(400).json({ xato: "Yangi parol kamida 4 belgi bo'lsin" });
-  const users = loadUsers();
-  if (!users[username]) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
-  users[username].passwordHash = await bcrypt.hash(yangiParol, 10);
-  saveUsers(users);
+  const user = await User.findOne({ username });
+  if (!user) return res.status(400).json({ xato: 'Bunday foydalanuvchi topilmadi' });
+  user.passwordHash = await bcrypt.hash(yangiParol, 10);
+  await user.save();
   res.json({ ok: true });
 });
 
-app.get('/api/admin/users', requireAdmin, (req, res) => {
-  const users = loadUsers();
-  const list = Object.keys(users).map(username => {
-    const u = bosUserniTayyorla(users[username], username);
-    return { username, balance: u.balance, jamiIshlar: u.history.length, jamiSarflandi: u.history.length * NARX };
-  });
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
+  const allUsers = await User.find({});
+  const list = allUsers.map(u => ({
+    username: u.username, balance: u.balance,
+    jamiIshlar: u.history.length, jamiSarflandi: u.history.length * NARX
+  }));
   const umumiyFoydalanuvchilar = list.length;
   const umumiySorovlar = list.reduce((s, u) => s + u.jamiIshlar, 0);
   const umumiyDaromad = list.reduce((s, u) => s + u.jamiSarflandi, 0);
@@ -285,8 +294,8 @@ async function matnniDocxQil(mavzu, matn) {
 function yangiId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
 app.post('/api/generate', requireAuth, generateLimiter, async (req, res) => {
-  const users = loadUsers();
-  const user = bosUserniTayyorla(users[req.session.username], req.session.username);
+  const user = await User.findOne({ username: req.session.username });
+  if (!user) return res.status(404).json({ xato: 'Foydalanuvchi topilmadi' });
 
   if (user.balance < NARX) return res.status(402).json({ xato: `Balansingiz yetarli emas. Kerak: ${NARX} so'm, mavjud: ${user.balance} so'm` });
 
@@ -359,7 +368,7 @@ Faqat tayyor matnni yoz, "Mana sizning referatingiz" kabi kirish so'zlarsiz bosh
     user.balance -= NARX;
     user.history.push({ id: yangiId(), sana: new Date().toISOString(), turi, mavzu, fayl: javob.fayl || null, sevimli: false });
     user.transactions.push({ sana: new Date().toISOString(), tur: 'sarf', summa: -NARX, izoh: `${turi}: ${mavzu}` });
-    saveUsers(users);
+    await user.save();
     javob.qolganBalans = user.balance;
     res.json(javob);
   } catch (err) {

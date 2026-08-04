@@ -59,15 +59,9 @@ async function balansniYangila() {
   if (res.status === 401) { window.location.href = '/kirish.html'; return; }
   const data = await res.json();
   document.getElementById('balansChip').innerText = '💰 ' + data.balance.toLocaleString() + " so'm";
-}
-async function adminTekshir() {
-  const res = await fetch('/api/profile');
-  if (res.status === 401) return;
-  const data = await res.json();
   if (data.isAdmin) document.getElementById('adminLink').style.display = 'inline';
 }
 balansniYangila();
-adminTekshir();
 </script>
 </body>
 </html>

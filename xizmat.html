@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xizmatlar — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .user-bar { display: flex; justify-content: space-between; align-items: center; background: var(--box-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; }
+  .user-info { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .user-balans { color: #16a34a; font-weight: 700; background: #dcfce7; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+  .admin-link { color: #dc2626; font-size: 12px; font-weight: 700; text-decoration: none; border: 1px dashed #dc2626; padding: 4px 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>⚡ Xizmatlar</b>
+    <div class="nav-links">
+      <a href="/tarix.html">📜 Tarix</a>
+      <a href="/profil.html">👤 Profil</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="user-bar">
+      <div class="user-info">
+        <span id="userLogin">Yuklanmoqda...</span>
+        <span class="user-balans" id="userBalans">0 so'm</span>
+      </div>
+      <a id="adminBtn" href="/panel.html" class="admin-link" style="display:none;">🔐 Admin</a>
+    </div>
+
+    <h1>O'zingizga kerakli xizmatni tanlang</h1>
+    <p class="subtitle">Sun'iy intellekt yordamida o'quv va akademik ishlaringizni bir zumda tayyorlang</p>
+
+    <div class="grid">
+      <a href="/slayd.html" class="service-card">
+        <div class="icon">📊</div>
+        <div class="title">Slayd yaratish</div>
+        <div class="desc">Ajoyib dizaynli PowerPoint slayd va prezentatsiyalar tayyorlash</div>
+        <div class="price">1 500 so'm</div>
+      </a>
+
+      <a href="/referat.html" class="service-card">
+        <div class="icon">📄</div>
+        <div class="title">Referat yozish</div>
+        <div class="desc">Mavzuga oid to'liq referat va reja matnini Word formatida shakllantirish</div>
+        <div class="price">2 000 so'm</div>
+      </a>
+
+      <a href="/mustaqil.html" class="service-card">
+        <div class="icon">📝</div>
+        <div class="title">Mustaqil ish</div>
+        <div class="desc">Tahliliy va akademik mustaqil ishlarni tezkor tayyorlash</div>
+        <div class="price">1 500 so'm</div>
+      </a>
+    </div>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+async function profilYuklash() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  document.getElementById('userLogin').innerText = data.username;
+  document.getElementById('userBalans').innerText = data.balance.toLocaleString() + " so'm";
+  if (data.isAdmin) {
+    document.getElementById('adminBtn').style.display = 'inline-block';
+  }
+}
+profilYuklash();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mustaqil Ish Yaratish — Talaba Portali</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .titul-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px dashed var(--border-color, #444);
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+    .titul-box h4 { margin-top: 0; margin-bottom: 10px; color: #4facfe; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>📝 Mustaqil Ish Generator (AI)</h2>
+    <p>Mavzu va titul ma'lumotlarini kiriting, AI siz uchun tayyor DOCX fayl shakllantirib beradi.</p>
+
+    <form id="docForm">
+      <label>Mavzu nomi:</label>
+      <input type="text" id="topic" placeholder="Masalan: Raqamli iqtisodiyotning ahamiyati" required>
+
+      <label>Tilni tanlang:</label>
+      <select id="lang">
+        <option value="uz">O'zbekcha</option>
+        <option value="ru">Ruscha</option>
+        <option value="en">Inglizcha</option>
+      </select>
+
+      <!-- Titul Sahifasi Maydonlari -->
+      <div class="titul-box">
+        <h4>🎓 Titul Sahifasi (Ixtiyoriy)</h4>
+        <input type="text" id="univ" placeholder="Universitet nomi (Masalan: TATU)">
+        <div class="grid-2">
+          <input type="text" id="faculty" placeholder="Fakultet">
+          <input type="text" id="group" placeholder="Guruh">
+        </div>
+        <div class="grid-2">
+          <input type="text" id="student" placeholder="Talaba F.I.Sh.">
+          <input type="text" id="teacher" placeholder="O'qituvchi F.I.Sh.">
+        </div>
+      </div>
+
+      <button type="submit" id="generateBtn" style="margin-top: 15px;">📄 Hujjat Yaratish (1 500 so'm)</button>
+    </form>
+
+    <div id="loader" style="display:none; margin-top: 20px;">
+      ⏳ AI hujjatni shakllantirmoqda, iltimos kuting...
+    </div>
+
+    <div id="resultBox" style="display:none; margin-top: 20px;">
+      <h3>Tayyor Hujjat Preview:</h3>
+      <div id="previewContent" style="background:#222; padding:15px; border-radius:8px; max-height:300px; overflow-y:auto; white-space: pre-wrap;"></div>
+      <br>
+      <button id="downloadBtn" style="background:#28a745;">📥 DOCX Yuklab Olish</button>
+    </div>
+  </div>
+
+  <script>
+    let currentDocxBlob = null;
+    let docTitle = "mustaqil_ish";
+
+    document.getElementById('docForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const btn = document.getElementById('generateBtn');
+      const loader = document.getElementById('loader');
+      const resultBox = document.getElementById('resultBox');
+
+      btn.disabled = true;
+      btn.innerText = "Yaratilmoqda...";
+      loader.style.display = "block";
+      resultBox.style.display = "none";
+
+      const payload = {
+        topic: document.getElementById('topic').value,
+        lang: document.getElementById('lang').value,
+        univ: document.getElementById('univ').value,
+        faculty: document.getElementById('faculty').value,
+        group: document.getElementById('group').value,
+        student: document.getElementById('student').value,
+        teacher: document.getElementById('teacher').value
+      };
+
+      try {
+        const res = await fetch('/api/generate-docx', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Xatolik yuz berdi');
+
+        document.getElementById('previewContent').innerText = data.textPreview;
+        currentDocxBlob = data.fileBase64;
+        docTitle = payload.topic.replace(/[^a-zA-Z0-9_]/g, "_");
+        
+        resultBox.style.display = "block";
+      } catch (err) {
+        alert("Xato: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "📄 Hujjat Yaratish (1 500 so'm)";
+        loader.style.display = "none";
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if(!currentDocxBlob) return;
+      const a = document.createElement('a');
+      a.href = "data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64," + currentDocxBlob;
+      a.download = `${docTitle}.docx`;
+      a.click();
+    });
+  </script>
+</body>
+</html>

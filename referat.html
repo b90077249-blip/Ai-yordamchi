@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Referat yaratish — AI Yordamchi</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .narx-info { background: var(--box-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .narx-tag { background: #e0e7ff; color: #4338ca; padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 12px; }
+  .loading { display: none; text-align: center; padding: 20px; }
+  .spinner { width: 36px; height: 36px; border: 4px solid var(--border); border-top-color: #6366f1; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .natija-box { display: none; margin-top: 20px; }
+  .natija-matn { background: var(--box-bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; max-height: 300px; overflow-y: auto; font-size: 13px; white-space: pre-wrap; font-family: inherit; line-height: 1.5; color: var(--text-main); }
+  .yuklab-olish-btn { display: inline-block; width: 100%; text-align: center; margin-top: 12px; padding: 14px; background: #16a34a; color: white; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .copy-matn-btn { display: inline-block; width: 100%; text-align: center; margin-top: 8px; padding: 10px; background: var(--box-bg); border: 1px solid var(--border); color: var(--text-main); border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .xato-msg { color: #dc2626; font-size: 13px; margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <b>📄 Referat yaratish</b>
+    <div class="nav-links">
+      <a href="/xizmat.html">Xizmatlar</a>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="narx-info">
+      <span>Xizmat narxi:</span>
+      <span class="narx-tag">2 000 so'm</span>
+    </div>
+
+    <form id="referatForm" onsubmit="yaratish(event)">
+      <label>Mavzu</label>
+      <input id="mavzu" placeholder="masalan: O'zbekistonda raqamli iqtisodiyot" required>
+
+      <label>Sahifa hajmi</label>
+      <select id="hajmi">
+        <option value="3-5">3-5 bet (Qisqa)</option>
+        <option value="5-8" selected>5-8 bet (O'rtacha)</option>
+        <option value="8-12">8-12 bet (Katta)</option>
+      </select>
+
+      <label>Til</label>
+      <select id="til">
+        <option value="uz">🇺🇿 O'zbekcha</option>
+        <option value="ru">🇷🇺 Ruscha</option>
+        <option value="en">🇬🇧 Inglizcha</option>
+      </select>
+
+      <button type="submit" class="primary" id="submitBtn">✨ Referat yaratish (2 000 so'm)</button>
+    </form>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p style="font-size:14px; font-weight:600;">Referat yozilmoqda...</p>
+      <p style="font-size:12px; color:var(--text-sub);">Reja, kirish, asosiy qism va xulosa shakllantirilmoqda</p>
+    </div>
+
+    <p class="xato-msg" id="xatoMsg"></p>
+
+    <div class="natija-box" id="natijaBox">
+      <h3 style="font-size:15px; margin-bottom:8px;">✅ Referat tayyor!</h3>
+      <div class="natija-matn" id="natijaMatn"></div>
+      <button class="copy-matn-btn" onclick="matnninusxala()">📋 Matnni nusxalash</button>
+      <a class="yuklab-olish-btn" id="faylLink" href="#" download>📥 DOCX Faylni yuklab olish</a>
+    </div>
+  </div>
+
+<script src="/theme.js"></script>
+<script>
+let joriyMatn = '';
+
+async function profilYuklash() {
+  const res = await fetch('/api/profile');
+  if (res.status === 401) { window.location.href = '/kirish.html'; return; }
+  const data = await res.json();
+  if (data.settings && data.settings.til) {
+    document.getElementById('til').value = data.settings.til;
+  }
+}
+
+async function yaratish(e) {
+  e.preventDefault();
+  const mavzu = document.getElementById('mavzu').value.trim();
+  const hajmi = document.getElementById('hajmi').value;
+  const til = document.getElementById('til').value;
+
+  const submitBtn = document.getElementById('submitBtn');
+  const loading = document.getElementById('loading');
+  const natijaBox = document.getElementById('natijaBox');
+  const xatoMsg = document.getElementById('xatoMsg');
+
+  submitBtn.disabled = true;
+  loading.style.display = 'block';
+  natijaBox.style.display = 'none';
+  xatoMsg.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/generate-referat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mavzu, hajmi, til })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || data.xato) {
+      xatoMsg.innerText = data.xato || 'Xatolik yuz berdi';
+      xatoMsg.style.display = 'block';
+    } else {
+      joriyMatn = data.natija;
+      document.getElementById('natijaMatn').innerText = data.natija;
+      document.getElementById('faylLink').href = data.fayl;
+      natijaBox.style.display = 'block';
+    }
+  } catch (err) {
+    xatoMsg.innerText = 'Server bilan aloqa uzildi';
+    xatoMsg.style.display = 'block';
+  } finally {
+    submitBtn.disabled = false;
+    loading.style.display = 'none';
+  }
+}
+
+async function matnninusxala() {
+  try {
+    await navigator.clipboard.writeText(joriyMatn);
+    alert('Matn nusxalandi!');
+  } catch (err) {
+    alert('Nusxalashda xatolik bo\'ldi');
+  }
+}
+
+profilYuklash();
+</script>
+</body>
+</html>

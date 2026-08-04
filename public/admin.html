@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — Talaba Portali</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Chart.js vizual grafiklar uchun -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+    .stat-card { background: #2a2d3e; padding: 20px; border-radius: 10px; border-left: 4px solid #4facfe; }
+    .stat-card h3 { margin: 0; font-size: 14px; color: #888; }
+    .stat-card p { margin: 10px 0 0 0; font-size: 24px; font-weight: bold; color: #fff; }
+    .chart-box { background: #2a2d3e; padding: 20px; border-radius: 10px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🛠 Admin Boshqaruv va Analitika Paneli</h2>
+    
+    <!-- Statistika kartochkalari -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <h3>Jami Foydalanuvchilar</h3>
+        <p id="totalUsers">0</p>
+      </div>
+      <div class="stat-card" style="border-color: #00f2fe;">
+        <h3>Yaratilgan DOCX</h3>
+        <p id="totalDocx">0</p>
+      </div>
+      <div class="stat-card" style="border-color: #00b09b;">
+        <h3>Umumiy Tushum</h3>
+        <p id="totalRevenue">0 so'm</p>
+      </div>
+    </div>
+
+    <!-- Grafik Analitika -->
+    <div class="chart-box">
+      <h3>📈 Haftalik Generatsiya va Daromad Statistikasi</h3>
+      <canvas id="analyticsChart" width="400" height="180"></canvas>
+    </div>
+  </div>
+
+  <script>
+    async function loadAnalytics() {
+      try {
+        const res = await fetch('/api/admin/analytics');
+        const result = await res.json();
+        
+        if(result.success) {
+          const d = result.data;
+          document.getElementById('totalUsers').innerText = d.totalUsers;
+          document.getElementById('totalDocx').innerText = d.totalDocxGenerated;
+          document.getElementById('totalRevenue').innerText = d.totalRevenue.toLocaleString() + " so'm";
+
+          // Grafik chizish
+          const ctx = document.getElementById('analyticsChart').getContext('2d');
+          new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: result.chartData.labels,
+              datasets: [{
+                label: "DOCX Generatsiyalar Soni",
+                data: result.chartData.docxCounts,
+                borderColor: '#4facfe',
+                tension: 0.3,
+                fill: false
+              }, {
+                label: "Tushum (so'm)",
+                data: result.chartData.revenue,
+                borderColor: '#00b09b',
+                tension: 0.3,
+                fill: false
+              }]
+            },
+            options: {
+              responsive: true,
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        }
+      } catch(err) {
+        console.error("Analitika yuklashda xato:", err);
+      }
+    }
+
+    loadAnalytics();
+  </script>
+</body>
+</html>
